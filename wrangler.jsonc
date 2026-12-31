@@ -1,9 +1,22 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "gelo-accessories-store",
+  "main": "src/worker.js",
   "compatibility_date": "2026-12-31",
   "assets": {
     "directory": "./dist",
+    "binding": "ASSETS",
     "not_found_handling": "single-page-application"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "gelo-accessories-db",
+      "database_id": "1a71a3e6-7e69-4771-b8a5-134df940c1a8",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "observability": {
+    "enabled": true
   }
 }

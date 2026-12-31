@@ -1,7 +1,7 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, ArrowUpRight, Search, ShoppingBag, Menu, X, Headphones, Watch, Cable, Laptop, Gamepad2, Camera, Truck, ShieldCheck, Globe2, ChevronDown, Plus, Minus, Trash2, Heart, Zap, SlidersHorizontal } from "lucide-react";
 
-const products = [
+const demoProducts = [
   { id: 1, name: "Studio Pro Wireless Headphones", category: "Audio", price: 89500, old: 112000, tag: "BESTSELLER", rating: "4.9", image: "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=900&q=85", description: "Immersive sound, soft-touch comfort and all-day battery life." },
   { id: 2, name: "MagSafe Power Bank 20K", category: "Power", price: 48500, old: 56000, tag: "NEW", rating: "4.8", image: "https://images.unsplash.com/photo-1609592424845-3a1b4b7b4b4a?auto=format&fit=crop&w=900&q=85", description: "Fast, dependable power in a compact travel-ready design." },
   { id: 3, name: "Aero Smart Watch", category: "Wearables", price: 128000, old: null, tag: "FEATURED", rating: "4.9", image: "https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=900&q=85", description: "A refined everyday wearable with fitness and wellness tools." },
@@ -23,12 +23,45 @@ const categories = [
 const money = n => new Intl.NumberFormat("en-NG", { style: "currency", currency: "NGN", maximumFractionDigits: 0 }).format(n);
 
 function App() {
+  const [products, setProducts] = useState(demoProducts);
+  const [catalogueStatus, setCatalogueStatus] = useState("preview");
+  const [checkoutMessage, setCheckoutMessage] = useState("Checkout is not active yet. No payment will be taken.");
+  useEffect(() => {
+    let active = true;
+    fetch("/api/products")
+      .then(response => { if (!response.ok) throw new Error("Catalogue unavailable"); return response.json(); })
+      .then(data => {
+        if (!active || !Array.isArray(data.products)) return;
+        if (data.products.length) {
+          setProducts(data.products.map((p, index) => ({
+            id: p.id || index, name: p.name, category: p.category || "Accessories",
+            price: Math.round(Number(p.price_minor || 0) / 100),
+            old: p.compare_at_minor == null ? null : Math.round(Number(p.compare_at_minor) / 100),
+            tag: null, rating: "New", image: p.image_url || demoProducts[index % demoProducts.length].image,
+            description: p.description || "A GELO everyday essential."
+          })));
+          setCatalogueStatus("live");
+        } else {
+          setCatalogueStatus("preview");
+        }
+      })
+      .catch(() => { if (active) setCatalogueStatus("preview"); });
+    return () => { active = false; };
+  }, []);
+  useEffect(() => {
+    let active = true;
+    fetch("/api/checkout/config")
+      .then(response => response.ok ? response.json() : null)
+      .then(data => { if (active && data?.message) setCheckoutMessage(data.message); })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
   const [category, setCategory] = useState("All products");
   const [query, setQuery] = useState("");
   const [cart, setCart] = useState([]);
   const [drawer, setDrawer] = useState(false);
   const [mobileMenu, setMobileMenu] = useState(false);
-  const [currency, setCurrency] = useState("NGN");
+
   const [notice, setNotice] = useState("");
 
   const filtered = useMemo(() => products.filter(p =>
@@ -55,7 +88,7 @@ function App() {
         <a href="#products" onClick={() => setMobileMenu(false)}>Shop</a><a href="#categories" onClick={() => setMobileMenu(false)}>Categories</a><a href="#story" onClick={() => setMobileMenu(false)}>Our story</a><a href="#support" onClick={() => setMobileMenu(false)}>Support</a>
       </nav>
       <div className="header-actions">
-        <label className="currency-select"><Globe2 size={15}/><select value={currency} onChange={e => setCurrency(e.target.value)} aria-label="Currency"><option value="NGN">NGN ₦</option><option value="USD">USD $</option><option value="GBP">GBP £</option><option value="EUR">EUR €</option></select><ChevronDown size={12}/></label>
+        <span className="currency-select"><Globe2 size={15}/> NGN · GLOBAL DELIVERY</span>
         <button className="bag-button" onClick={() => setDrawer(true)} aria-label="Open shopping bag"><ShoppingBag size={19}/><span>Bag</span><b>{count}</b></button>
       </div>
     </header>
@@ -78,7 +111,7 @@ function App() {
       </section>
 
       <section className="products-section" id="products"><div className="section-top product-heading"><div><div className="eyebrow">THE GELO EDIT</div><h2>Selected for <em>you.</em></h2></div><div className="search-wrap"><Search size={17}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search the collection..." aria-label="Search products"/></div></div>
-        <div className="filter-row"><div className="filter-tabs">{categories.map(c=><button key={c.name} onClick={()=>setCategory(c.name)} className={category===c.name?"selected":""}>{c.name}</button>)}</div><span className="result-count">{filtered.length} ITEMS</span></div>
+        <div className="catalogue-note">{catalogueStatus === "live" ? "LIVE CATALOGUE" : "PREVIEW CATALOGUE · Product examples only; availability and prices are not confirmed."}</div><div className="filter-row"><div className="filter-tabs">{categories.map(c=><button key={c.name} onClick={()=>setCategory(c.name)} className={category===c.name?"selected":""}>{c.name}</button>)}</div><span className="result-count">{filtered.length} ITEMS</span></div>
         {filtered.length ? <div className="product-grid">{filtered.map(p=><article className="product-card" key={p.id}><div className="product-image-wrap"><img src={p.image} alt={p.name} loading="lazy"/>{p.tag && <span className="product-tag">{p.tag}</span>}<button className="quick-add" onClick={()=>add(p)}><Plus size={16}/> Quick add</button></div><div className="product-meta"><span>{p.category}</span><span>★ {p.rating}</span></div><h3>{p.name}</h3><p className="product-desc">{p.description}</p><div className="price-line"><strong>{money(p.price)}</strong>{p.old && <del>{money(p.old)}</del>}</div></article>)}</div> : <div className="empty-results">No products match that search. Try another category or keyword.</div>}
       </section>
 
@@ -90,7 +123,7 @@ function App() {
 
     {notice && <div className="toast">{notice}</div>}
     {drawer && <div className="drawer-backdrop" onClick={()=>setDrawer(false)}><aside className="cart-drawer" onClick={e=>e.stopPropagation()}><div className="drawer-head"><div><span className="eyebrow">YOUR SELECTION</span><h2>Your bag <span>({count})</span></h2></div><button className="icon-btn" onClick={()=>setDrawer(false)} aria-label="Close bag"><X/></button></div>
-      {cart.length ? <><div className="cart-items">{cart.map(i=><div className="cart-item" key={i.id}><img src={i.image} alt=""/><div className="cart-item-info"><b>{i.name}</b><span>{money(i.price)}</span><div className="qty-control"><button onClick={()=>changeQty(i.id,-1)} aria-label="Decrease quantity"><Minus size={13}/></button><span>{i.qty}</span><button onClick={()=>changeQty(i.id,1)} aria-label="Increase quantity"><Plus size={13}/></button><button className="remove-item" onClick={()=>setCart(old=>old.filter(x=>x.id!==i.id))} aria-label="Remove item"><Trash2 size={13}/></button></div></div></div>)}</div><div className="cart-summary"><div><span>Subtotal</span><b>{money(subtotal)}</b></div><p>Shipping and any applicable duties are calculated at checkout.</p><button className="primary-btn checkout-btn" onClick={()=>setNotice("Checkout will be enabled after payment and shipping providers are connected.")}>Continue to checkout <ArrowRight size={16}/></button></div></> : <div className="empty-cart"><ShoppingBag size={32}/><h3>Your bag is waiting.</h3><p>Find something that makes your everyday better.</p><button className="primary-btn" onClick={()=>setDrawer(false)}>Continue shopping <ArrowRight size={16}/></button></div>}
+      {cart.length ? <><div className="cart-items">{cart.map(i=><div className="cart-item" key={i.id}><img src={i.image} alt=""/><div className="cart-item-info"><b>{i.name}</b><span>{money(i.price)}</span><div className="qty-control"><button onClick={()=>changeQty(i.id,-1)} aria-label="Decrease quantity"><Minus size={13}/></button><span>{i.qty}</span><button onClick={()=>changeQty(i.id,1)} aria-label="Increase quantity"><Plus size={13}/></button><button className="remove-item" onClick={()=>setCart(old=>old.filter(x=>x.id!==i.id))} aria-label="Remove item"><Trash2 size={13}/></button></div></div></div>)}</div><div className="cart-summary"><div><span>Subtotal</span><b>{money(subtotal)}</b></div><p>{checkoutMessage} Shipping, taxes and duties will be confirmed before payment is enabled.</p><button className="primary-btn checkout-btn" onClick={async()=>{ try { const r=await fetch("/api/checkout/session",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({items:cart.map(i=>({productId:i.id,quantity:i.qty}))})}); const data=await r.json(); setNotice(data.message || "Checkout is not available yet. No payment has been taken."); } catch { setNotice("Checkout is unavailable. No payment has been taken."); } }}>Checkout unavailable <ArrowRight size={16}/></button></div></> : <div className="empty-cart"><ShoppingBag size={32}/><h3>Your bag is waiting.</h3><p>Find something that makes your everyday better.</p><button className="primary-btn" onClick={()=>setDrawer(false)}>Continue shopping <ArrowRight size={16}/></button></div>}
     </aside></div>}
   </div>;
 }
