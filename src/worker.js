@@ -105,7 +105,7 @@ async function handleApi(request, env) {
           .bind(id(), "admin-token", "product.create", "product", productId).run();
         return json({ ok: true, id: productId }, 201);
       } catch (error) {
-        return json({ error: "Could not create product. Check that its SKU and slug are unique and category exists.", detail: error.message }, 409);
+        return json({ error: "Could not create product. Check that its SKU and slug are unique and category exists." }, 409);
       }
     }
     return json({ error: "Admin endpoint not implemented." }, 404);
