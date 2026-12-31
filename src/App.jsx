@@ -52,7 +52,7 @@ function App() {
   const [cart, setCart] = useState([]);
   const [drawer, setDrawer] = useState(false);
   const [mobileMenu, setMobileMenu] = useState(false);
-  const [currency, setCurrency] = useState("NGN");
+
   const [notice, setNotice] = useState("");
 
   const filtered = useMemo(() => products.filter(p =>
@@ -79,7 +79,7 @@ function App() {
         <a href="#products" onClick={() => setMobileMenu(false)}>Shop</a><a href="#categories" onClick={() => setMobileMenu(false)}>Categories</a><a href="#story" onClick={() => setMobileMenu(false)}>Our story</a><a href="#support" onClick={() => setMobileMenu(false)}>Support</a>
       </nav>
       <div className="header-actions">
-        <label className="currency-select"><Globe2 size={15}/><select value={currency} onChange={e => setCurrency(e.target.value)} aria-label="Currency"><option value="NGN">NGN ₦</option><option value="USD">USD $</option><option value="GBP">GBP £</option><option value="EUR">EUR €</option></select><ChevronDown size={12}/></label>
+        <span className="currency-select"><Globe2 size={15}/> NGN · GLOBAL DELIVERY</span>
         <button className="bag-button" onClick={() => setDrawer(true)} aria-label="Open shopping bag"><ShoppingBag size={19}/><span>Bag</span><b>{count}</b></button>
       </div>
     </header>
