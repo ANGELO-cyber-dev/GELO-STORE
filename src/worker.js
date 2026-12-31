@@ -33,6 +33,11 @@ async function handleApi(request, env) {
   if (url.pathname === "/api/health" && request.method === "GET") {
     return json({ ok: true, service: "gelo-accessories-api", databaseConfigured: Boolean(env.DB), paymentsEnabled: false });
   }
+  if (url.pathname === "/api/categories" && request.method === "GET") {
+    if (!env.DB) return json({ error: "Product database is not configured yet." }, 503);
+    const rows = await env.DB.prepare("SELECT id, name, slug FROM categories WHERE is_active = 1 ORDER BY sort_order, name").all();
+    return json({ categories: rows.results || [] });
+  }
   if (url.pathname === "/api/products" && request.method === "GET") {
     if (!env.DB) return json({ error: "Product database is not configured yet." }, 503);
     const category = url.searchParams.get("category");
@@ -51,6 +56,19 @@ async function handleApi(request, env) {
   }
   if (url.pathname.startsWith("/api/admin/")) {
     if (!(await isAuthorized(request, env))) return json({ error: "Unauthorized" }, 401);
+    if (url.pathname === "/api/admin/summary" && request.method === "GET") {
+      const [products, orders, customers, lowStock] = await Promise.all([
+        env.DB.prepare("SELECT COUNT(*) AS count FROM products").first(),
+        env.DB.prepare("SELECT COUNT(*) AS count FROM orders").first(),
+        env.DB.prepare("SELECT COUNT(*) AS count FROM customers").first(),
+        env.DB.prepare("SELECT COUNT(*) AS count FROM products WHERE stock_quantity <= 5 AND is_active = 1").first()
+      ]);
+      return json({ products: products?.count || 0, orders: orders?.count || 0, customers: customers?.count || 0, lowStock: lowStock?.count || 0, checkoutEnabled: false });
+    }
+    if (url.pathname === "/api/admin/products" && request.method === "GET") {
+      const rows = await env.DB.prepare("SELECT p.*, c.name AS category, c.slug AS category_slug FROM products p LEFT JOIN categories c ON c.id = p.category_id ORDER BY p.created_at DESC LIMIT 250").all();
+      return json({ products: rows.results || [] });
+    }
     if (url.pathname === "/api/admin/products" && request.method === "POST") {
       if (!env.DB) return json({ error: "Database is not configured." }, 503);
       let body;
