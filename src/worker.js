@@ -33,6 +33,24 @@ async function handleApi(request, env) {
   if (url.pathname === "/api/health" && request.method === "GET") {
     return json({ ok: true, service: "gelo-accessories-api", databaseConfigured: Boolean(env.DB), paymentsEnabled: false });
   }
+  if (url.pathname === "/api/checkout/config" && request.method === "GET") {
+    const configured = Boolean(env.PAYMENT_PROVIDER && env.PAYMENT_SECRET && env.PAYMENT_PUBLIC_KEY);
+    return json({
+      enabled: false,
+      providerConfigured: configured,
+      provider: configured ? env.PAYMENT_PROVIDER : null,
+      currency: "NGN",
+      message: configured
+        ? "Payment integration is not activated. Complete provider verification and end-to-end tests first."
+        : "Checkout is temporarily unavailable while GELO registers and verifies its payment provider."
+    });
+  }
+  if (url.pathname === "/api/checkout/session" && request.method === "POST") {
+    return json({
+      error: "CHECKOUT_NOT_CONFIGURED",
+      message: "GELO Accessories is not accepting payments yet. Your bag has not been charged and no order has been placed."
+    }, 503);
+  }
   if (url.pathname === "/api/categories" && request.method === "GET") {
     if (!env.DB) return json({ error: "Product database is not configured yet." }, 503);
     const rows = await env.DB.prepare("SELECT id, name, slug FROM categories WHERE is_active = 1 ORDER BY sort_order, name").all();
@@ -56,7 +74,7 @@ async function handleApi(request, env) {
   }
   if (url.pathname.startsWith("/api/admin/")) {
     if (!(await isAuthorized(request, env))) return json({ error: "Unauthorized" }, 401);
-    if (url.pathname === "/api/admin/summary" && request.method === "GET") {
+    if (!env.DB) return json({ error: "Admin database is not configured." }, 503);\n    if (url.pathname === "/api/admin/summary" && request.method === "GET") {
       const [products, orders, customers, lowStock] = await Promise.all([
         env.DB.prepare("SELECT COUNT(*) AS count FROM products").first(),
         env.DB.prepare("SELECT COUNT(*) AS count FROM orders").first(),
