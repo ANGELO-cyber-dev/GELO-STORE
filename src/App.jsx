@@ -48,6 +48,14 @@ function App() {
       .catch(() => { if (active) setCatalogueStatus("preview"); });
     return () => { active = false; };
   }, []);
+  useEffect(() => {
+    let active = true;
+    fetch("/api/checkout/config")
+      .then(response => response.ok ? response.json() : null)
+      .then(data => { if (active && data?.message) setCheckoutMessage(data.message); })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
   const [category, setCategory] = useState("All products");
   const [query, setQuery] = useState("");
   const [cart, setCart] = useState([]);
