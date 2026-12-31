@@ -44,3 +44,28 @@ The schema includes customer records and addresses, categories, products, invent
 ## Not enabled yet
 
 No customer registration/login, public order creation, payment provider, webhook verification, shipping carrier, live FX feed, or production admin UI is enabled. These must be implemented and tested before live transactions. Do not store raw card details.
+
+
+## Payment provider onboarding (not registered yet)
+
+GELO Accessories currently has no merchant payment account. Keep checkout disabled until the business completes provider onboarding and the provider approves the account. Do not request or store card numbers, CVV values, bank passwords, or one-time passcodes.
+
+### Required sequence
+
+1. Register the business with a payment provider that supports the merchant's legal entity, settlement country, currencies and intended international customer countries.
+2. Complete identity/business verification and obtain production credentials directly from the provider dashboard.
+3. Add credentials only as encrypted Cloudflare Worker secrets (never as Vite variables, browser configuration, GitHub source, or D1 records).
+4. Implement a provider-specific adapter that creates hosted checkout sessions; redirect customers to the provider's hosted payment page.
+5. Verify webhook signatures using the provider's documented algorithm and raw request body. Make webhook processing idempotent and reconcile amount, currency, merchant reference and order reference before marking any order paid.
+6. Test successful, declined, abandoned, duplicated, delayed and refunded payment events in the provider's test environment.
+7. Confirm settlement, refund and dispute procedures, then enable checkout through an explicit server-side production setting after end-to-end review.
+
+### Current payment API behaviour
+
+- `GET /api/checkout/config` reports that checkout is disabled and explains why.
+- `POST /api/checkout/session` returns HTTP 503 with `CHECKOUT_NOT_CONFIGURED`. It does not create an order, payment session or charge.
+- No payment provider, API key, public key, webhook secret, or live transaction is configured.
+
+### International selling notes
+
+NGN is the initial catalogue currency. Do not display converted USD/GBP/EUR prices until a reliable FX source and rounding/price-lock policy are implemented. Before enabling international destinations, confirm provider country coverage, settlement currency, shipping serviceability, customs/tax disclosures, and refund handling for each destination.
